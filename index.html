@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Group Randomizer — Split teams instantly</title>
+  <meta name="description" content="Paste a list of names and instantly randomize them into balanced groups with preference-aware grouping." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0b0d17;
+      --surface: #12152a;
+      --surface2: #1a1f38;
+      --border: rgba(255,255,255,0.08);
+      --accent: #7c6af7;
+      --accent2: #e879f9;
+      --accent3: #38bdf8;
+      --text: #e8eaf6;
+      --muted: #7b83b0;
+      --success: #4ade80;
+      --warn: #fb923c;
+      --danger: #f87171;
+      --radius: 16px;
+      --shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.18;
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::before {
+      width: 600px; height: 600px;
+      background: radial-gradient(circle, #7c6af7, transparent 70%);
+      top: -150px; left: -150px;
+    }
+    body::after {
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, #e879f9, transparent 70%);
+      bottom: -100px; right: -100px;
+    }
+
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 48px 24px 80px;
+    }
+
+    /* ── Header ── */
+    header { text-align: center; margin-bottom: 48px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, rgba(124,106,247,.25), rgba(232,121,249,.25));
+      border: 1px solid rgba(124,106,247,0.4);
+      padding: 6px 16px;
+      border-radius: 100px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: #c4b5fd;
+      margin-bottom: 20px;
+    }
+    .badge .dot {
+      width: 7px; height: 7px;
+      background: var(--accent2);
+      border-radius: 50%;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    h1 {
+      font-size: clamp(2.2rem, 5vw, 3.8rem);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #fff 0%, #c4b5fd 50%, #e879f9 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 12px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 1.05rem;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      box-shadow: var(--shadow);
+    }
+
+    .card + .card { margin-top: 20px; }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ── Form grid ── */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 220px;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+
+    .field { display: flex; flex-direction: column; gap: 8px; }
+
+    label {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    textarea, input[type="number"] {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: 'Outfit', sans-serif;
+      font-size: 15px;
+      transition: border-color .2s, box-shadow .2s;
+      outline: none;
+      width: 100%;
+    }
+    textarea:focus, input[type="number"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(124,106,247,.2);
+    }
+
+    #names-input {
+      height: 220px;
+      resize: vertical;
+      padding: 14px 16px;
+      line-height: 1.7;
+    }
+
+    .side-fields { display: flex; flex-direction: column; gap: 16px; }
+
+    input[type="number"] {
+      padding: 14px 16px;
+      -moz-appearance: textfield;
+    }
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+    .hint { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* ── Stats ── */
+    .stat-row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .stat {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 13px;
+      color: var(--muted);
+      flex: 1;
+      min-width: 90px;
+    }
+    .stat strong { display: block; font-size: 22px; font-weight: 700; color: var(--text); }
+
+    /* ── CSV Upload Area ── */
+    .upload-area {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 28px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      position: relative;
+    }
+    .upload-area:hover { border-color: var(--accent); background: rgba(124,106,247,.05); }
+    .upload-area.has-file { border-color: rgba(74,222,128,.4); background: rgba(74,222,128,.05); }
+    .upload-area.drag-over { border-color: var(--accent); background: rgba(124,106,247,.1); }
+
+    .upload-area input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .upload-icon { font-size: 2rem; margin-bottom: 8px; }
+    .upload-label { font-size: 14px; font-weight: 600; color: var(--text); }
+    .upload-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .pref-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      margin-top: 12px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+    }
+    .pref-status.loaded { border-color: rgba(74,222,128,.3); color: var(--success); }
+    .pref-status.error  { border-color: rgba(248,113,113,.3); color: var(--danger); }
+
+    /* ── Preference preview table ── */
+    .pref-preview {
+      margin-top: 16px;
+      overflow-x: auto;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      display: none;
+    }
+    .pref-preview.visible { display: block; }
+
+    .pref-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .pref-table th {
+      background: var(--surface2);
+      color: var(--muted);
+      font-weight: 600;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      font-size: 11px;
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .pref-table td {
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      vertical-align: top;
+    }
+    .pref-table tr:last-child td { border-bottom: none; }
+    .pref-table tr:hover td { background: rgba(255,255,255,.03); }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 100px;
+      font-size: 11px;
+      font-weight: 600;
+      margin: 2px 2px 2px 0;
+    }
+    .tag-green { background: rgba(74,222,128,.15); color: #4ade80; border: 1px solid rgba(74,222,128,.25); }
+    .tag-red   { background: rgba(248,113,113,.15); color: #f87171; border: 1px solid rgba(248,113,113,.25); }
+
+    /* ── Buttons ── */
+    .btn-row { margin-top: 24px; display: flex; gap: 12px; flex-wrap: wrap; }
+
+    button {
+      cursor: pointer;
+      font-family: 'Outfit', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      padding: 14px 28px;
+      transition: all .2s;
+    }
+
+    #randomize-btn {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+    #randomize-btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,.15), transparent);
+      opacity: 0;
+      transition: opacity .2s;
+    }
+    #randomize-btn:hover::after { opacity: 1; }
+    #randomize-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(124,106,247,.45); }
+    #randomize-btn:active { transform: translateY(0); }
+
+    #clear-btn {
+      background: var(--surface2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    #clear-btn:hover { color: var(--text); border-color: rgba(255,255,255,.2); }
+
+    /* ── Results ── */
+    #results-section { margin-top: 32px; }
+
+    .results-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .results-title { font-size: 1.15rem; font-weight: 700; }
+    .results-meta  { font-size: 13px; color: var(--muted); }
+
+    .groups-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+    }
+
+    .group-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      animation: slideUp .35s ease both;
+      position: relative;
+      overflow: hidden;
+    }
+    .group-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+
+    .group-card:nth-child(6n+1)::before { background: linear-gradient(90deg, #7c6af7, #a78bfa); }
+    .group-card:nth-child(6n+2)::before { background: linear-gradient(90deg, #e879f9, #f0abfc); }
+    .group-card:nth-child(6n+3)::before { background: linear-gradient(90deg, #38bdf8, #7dd3fc); }
+    .group-card:nth-child(6n+4)::before { background: linear-gradient(90deg, #4ade80, #86efac); }
+    .group-card:nth-child(6n+5)::before { background: linear-gradient(90deg, #fb923c, #fdba74); }
+    .group-card:nth-child(6n+6)::before { background: linear-gradient(90deg, #f87171, #fca5a5); }
+
+    .group-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .member-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+
+    .member-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+      transition: color .25s;
+    }
+    /* Red name + conflict dot only revealed when violations are toggled open */
+    .conflicts-revealed .member-item.has-conflict { color: var(--danger); }
+
+    .avatar {
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .av-0 { background: rgba(124,106,247,.25); color: #c4b5fd; }
+    .av-1 { background: rgba(232,121,249,.25); color: #f0abfc; }
+    .av-2 { background: rgba(56,189,248,.25); color: #7dd3fc; }
+    .av-3 { background: rgba(74,222,128,.25); color: #86efac; }
+    .av-4 { background: rgba(251,146,60,.25); color: #fdba74; }
+    .av-5 { background: rgba(248,113,113,.25); color: #fca5a5; }
+
+    /* ── Conflict pill on avatars ── */
+    .conflict-dot {
+      width: 8px; height: 8px;
+      background: var(--danger);
+      border-radius: 50%;
+      border: 2px solid var(--surface);
+      position: absolute;
+      bottom: 0; right: 0;
+      opacity: 0;
+      transition: opacity .25s;
+    }
+    .conflicts-revealed .conflict-dot { opacity: 1; }
+    .avatar-wrap { position: relative; flex-shrink: 0; }
+
+    /* ── Score banner ── */
+    .score-banner {
+      margin-bottom: 20px;
+      padding: 14px 18px;
+      border-radius: 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .score-banner.perfect { border-color: rgba(74,222,128,.35); }
+    .score-banner.imperfect { border-color: rgba(251,146,60,.35); }
+
+    .score-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 100px;
+    }
+    .pill-green { background: rgba(74,222,128,.2); color: #4ade80; }
+    .pill-orange { background: rgba(251,146,60,.2); color: #fb923c; }
+
+    .score-detail { font-size: 13px; color: var(--muted); }
+
+    /* ── Violations list ── */
+    .violations-list {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .violation-item {
+      font-size: 12px;
+      color: var(--danger);
+      padding: 6px 12px;
+      background: rgba(248,113,113,.07);
+      border-radius: 8px;
+      border-left: 3px solid var(--danger);
+    }
+
+    /* ── Copy / action buttons ── */
+    #copy-btn {
+      background: var(--surface2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      padding: 8px 16px;
+      border-radius: 8px;
+    }
+    #copy-btn:hover { color: var(--text); border-color: rgba(255,255,255,.2); }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--surface2);
+      border: 1px solid rgba(74,222,128,.3);
+      color: var(--success);
+      padding: 12px 24px;
+      border-radius: 100px;
+      font-size: 14px;
+      font-weight: 600;
+      transition: transform .3s cubic-bezier(.34,1.56,.64,1), opacity .3s;
+      opacity: 0;
+      z-index: 100;
+      pointer-events: none;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    /* ── Clear CSV btn ── */
+    #clear-csv-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 0;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    #clear-csv-btn:hover { color: var(--danger); }
+
+    /* ── Toggle buttons (show/hide panels) ── */
+    .toggle-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all .2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: 'Outfit', sans-serif;
+      text-transform: none;
+      letter-spacing: 0;
+      margin-left: auto;
+    }
+    .toggle-btn:hover { color: var(--text); border-color: rgba(255,255,255,.2); }
+    .toggle-btn .toggle-arrow { transition: transform .2s; display: inline-block; }
+    .toggle-btn.open .toggle-arrow { transform: rotate(180deg); }
+
+    /* ── Collapsible panel ── */
+    .collapsible {
+      overflow: hidden;
+      max-height: 0;
+      transition: max-height .35s cubic-bezier(0,.6,.4,1), opacity .25s;
+      opacity: 0;
+    }
+    .collapsible.open {
+      max-height: 4000px;
+      opacity: 1;
+    }
+
+    /* ── Conflict map ── */
+    .conflict-map-section {
+      margin-bottom: 20px;
+      background: var(--surface2);
+      border: 1px solid rgba(248,113,113,.2);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .conflict-map-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 18px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .conflict-map-header:hover { background: rgba(255,255,255,.03); }
+    .conflict-map-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--danger);
+      letter-spacing: .04em;
+    }
+    .conflict-map-body {
+      padding: 0 18px 14px;
+    }
+    .conflict-pair {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .conflict-pair:last-child { border-bottom: none; }
+    .conflict-arrow { color: var(--danger); font-weight: 700; flex-shrink: 0; }
+    .conflict-name  { color: var(--text); font-weight: 500; }
+    .conflict-mutual {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      background: rgba(248,113,113,.15);
+      color: var(--danger);
+      border: 1px solid rgba(248,113,113,.3);
+      padding: 2px 7px;
+      border-radius: 100px;
+      margin-left: 4px;
+    }
+    .conflict-one-way {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-left: 4px;
+    }
+
+    /* ─── Animations ─── */
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: .5; transform: scale(1.3); }
+    }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <div class="badge"><span class="dot"></span> Group Randomizer</div>
+    <h1>Split into Groups,<br/>Instantly</h1>
+    <p class="subtitle">Paste names · set group size · optionally upload preferences ✨</p>
+  </header>
+
+  <!-- ── Step 1: Names + size ── -->
+  <div class="card">
+    <div class="card-title">① Names &amp; Group Size</div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="names-input">Names (one per line)</label>
+        <textarea
+          id="names-input"
+          placeholder="Alice&#10;Bob&#10;Charlie&#10;Diana&#10;Eve&#10;Frank&#10;..."
+          autocomplete="off"
+          spellcheck="false"
+        ></textarea>
+      </div>
+
+      <div class="side-fields">
+        <div class="field">
+          <label for="group-size">People per group</label>
+          <input type="number" id="group-size" value="3" min="1" max="999" />
+          <span class="hint">Remaining members are distributed evenly.</span>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat"><strong id="count-names">0</strong>Names</div>
+          <div class="stat"><strong id="count-groups">—</strong>Groups</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Step 2: Preferences CSV ── -->
+  <div class="card">
+    <div class="card-title">
+      ② Preferences CSV
+      <span style="font-size:11px;font-weight:400;color:var(--muted);text-transform:none;margin-left:4px;">(optional)</span>
+      <button id="clear-csv-btn" style="display:none;" onclick="clearCsv()">✕ Remove</button>
+      <button id="toggle-responses-btn" class="toggle-btn" style="display:none;" onclick="toggleResponses()">
+        👁 Show Responses <span class="toggle-arrow">▾</span>
+      </button>
+    </div>
+
+    <div class="upload-area" id="upload-area">
+      <input type="file" id="csv-file" accept=".csv" onchange="handleFileSelect(event)" />
+      <div class="upload-icon">📋</div>
+      <div class="upload-label">Drop your CSV here or click to browse</div>
+      <div class="upload-sub">Columns: Timestamp · Name · Comfortable with · Not comfortable with · Notes</div>
+    </div>
+
+    <div id="pref-status" class="pref-status" style="display:none;"></div>
+
+    <!-- Responses table: collapsible, hidden by default -->
+    <div class="collapsible" id="pref-preview">
+      <div style="margin-top:16px;overflow-x:auto;border-radius:10px;border:1px solid var(--border);">
+        <table class="pref-table" id="pref-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>✅ Comfortable with</th>
+              <th>❌ Not comfortable with</th>
+            </tr>
+          </thead>
+          <tbody id="pref-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Action buttons ── -->
+  <div class="btn-row" style="margin-top:20px;">
+    <button id="randomize-btn" onclick="randomize()">🎲 &nbsp;Randomize Groups</button>
+    <button id="clear-btn" onclick="clearAll()">✕ &nbsp;Clear All</button>
+  </div>
+
+  <!-- ── Results ── -->
+  <section id="results-section" style="display:none;">
+    <div class="results-header" style="margin-top:40px;">
+      <div class="results-title">🎉 Your Groups</div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span class="results-meta" id="results-meta"></span>
+        <button id="copy-btn" onclick="copyResults()">📋 Copy</button>
+      </div>
+    </div>
+
+    <div id="score-banner" class="score-banner" style="display:none;"></div>
+
+    <!-- Conflict Map: collapsible, hidden by default -->
+    <div class="conflict-map-section" id="conflict-map-section" style="display:none;">
+      <div class="conflict-map-header" onclick="toggleConflictMap()">
+        <span class="conflict-map-title">⚠ Conflict Map</span>
+        <span id="conflict-map-count" style="font-size:12px;color:var(--muted);"></span>
+        <button class="toggle-btn" id="toggle-conflict-btn" style="margin-left:auto;pointer-events:none;">
+          Show <span class="toggle-arrow">▾</span>
+        </button>
+      </div>
+      <div class="collapsible" id="conflict-map-body">
+        <div class="conflict-map-body" id="conflict-map-inner"></div>
+      </div>
+    </div>
+
+    <div class="groups-grid" id="groups-grid"></div>
+  </section>
+
+  <div id="toast">✓ Copied to clipboard!</div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  State
+// ═══════════════════════════════════════════════════════════════
+const namesInput   = document.getElementById('names-input');
+const groupSizeInput = document.getElementById('group-size');
+const countNamesEl = document.getElementById('count-names');
+const countGroupsEl = document.getElementById('count-groups');
+const resultsSection = document.getElementById('results-section');
+const groupsGrid = document.getElementById('groups-grid');
+const resultsMeta = document.getElementById('results-meta');
+const scoreBanner = document.getElementById('score-banner');
+
+let lastGroups = [];
+// preferences[name] = { comfortable: Set<string>, notComfortable: Set<string> }
+let preferences = {};
+let prefLoaded = false;
+// mutualPairSet: Set of sorted-key strings for pairs where BOTH sides dislike each other
+let mutualPairSet = new Set();
+
+// ═══════════════════════════════════════════════════════════════
+//  Live stats
+// ═══════════════════════════════════════════════════════════════
+namesInput.addEventListener('input', updateStats);
+groupSizeInput.addEventListener('input', updateStats);
+
+function getNames() {
+  return namesInput.value.split('\n').map(n => n.trim()).filter(n => n.length > 0);
+}
+
+function updateStats() {
+  const names = getNames();
+  const size  = parseInt(groupSizeInput.value) || 0;
+  countNamesEl.textContent  = names.length;
+  countGroupsEl.textContent = (names.length > 0 && size > 0)
+    ? Math.ceil(names.length / size) : '—';
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  CSV Parsing
+// ═══════════════════════════════════════════════════════════════
+/**
+ * Parses a raw CSV string respecting RFC-4180 quoting.
+ * Returns array of rows, each row is array of cell strings.
+ */
+function parseCsv(text) {
+  const rows = [];
+  let row = [], cell = '', inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i], next = text[i + 1];
+    if (inQuotes) {
+      if (c === '"' && next === '"') { cell += '"'; i++; }
+      else if (c === '"')            { inQuotes = false; }
+      else                           { cell += c; }
+    } else {
+      if      (c === '"')  { inQuotes = true; }
+      else if (c === ',')  { row.push(cell.trim()); cell = ''; }
+      else if (c === '\r' && next === '\n') { row.push(cell.trim()); rows.push(row); row = []; cell = ''; i++; }
+      else if (c === '\n' || c === '\r')    { row.push(cell.trim()); rows.push(row); row = []; cell = ''; }
+      else                 { cell += c; }
+    }
+  }
+  if (cell || row.length) { row.push(cell.trim()); rows.push(row); }
+  return rows;
+}
+
+/** Split a cell like "Alice, Bob, Charlie" into individual names */
+function splitNames(cell) {
+  if (!cell || cell.trim() === '-') return [];
+  return cell.split(',').map(n => n.trim()).filter(n => n.length > 0);
+}
+
+function handleFileSelect(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  loadCsvFile(file);
+}
+
+// Drag & drop
+const uploadArea = document.getElementById('upload-area');
+uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('drag-over'); });
+uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('drag-over'));
+uploadArea.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadArea.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) loadCsvFile(file);
+});
+
+function loadCsvFile(file) {
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      parsePreferences(ev.target.result);
+      showPrefStatus(`✓ Loaded "${file.name}" — ${Object.keys(preferences).length} responses`, 'loaded');
+      document.getElementById('clear-csv-btn').style.display = 'inline';
+      uploadArea.classList.add('has-file');
+    } catch (err) {
+      showPrefStatus('⚠ Could not parse CSV: ' + err.message, 'error');
+    }
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function parsePreferences(csvText) {
+  const rows = parseCsv(csvText);
+  if (rows.length < 2) throw new Error('CSV appears empty.');
+
+  preferences = {};
+  const tbody = document.getElementById('pref-tbody');
+  tbody.innerHTML = '';
+
+  // Skip header row (index 0)
+  for (let i = 1; i < rows.length; i++) {
+    const row = rows[i];
+    if (row.length < 3) continue;
+    // Columns: 0=Timestamp, 1=Name, 2=Comfortable, 3=Not comfortable, 4=Notes
+    const name          = (row[1] || '').trim();
+    const comfortable   = splitNames(row[2] || '');
+    const notComfortable = splitNames(row[3] || '');
+    if (!name) continue;
+
+    // Remove self from lists
+    const comfortableSet    = new Set(comfortable.filter(n => n !== name));
+    const notComfortableSet = new Set(notComfortable.filter(n => n !== name));
+
+    preferences[name] = { comfortable: comfortableSet, notComfortable: notComfortableSet };
+
+    // Render preview row
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="font-weight:600;white-space:nowrap;">${esc(name)}</td>
+      <td>${[...comfortableSet].map(n => `<span class="tag tag-green">${esc(n)}</span>`).join('') || '<span style="color:var(--muted);font-size:12px;">—</span>'}</td>
+      <td>${[...notComfortableSet].map(n => `<span class="tag tag-red">${esc(n)}</span>`).join('') || '<span style="color:var(--muted);font-size:12px;">—</span>'}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+
+  prefLoaded = Object.keys(preferences).length > 0;
+
+  // Build mutual-pair lookup (both A→B and B→A declared)
+  mutualPairSet = new Set();
+  Object.entries(preferences).forEach(([person, pref]) => {
+    pref.notComfortable.forEach(other => {
+      if (preferences[other]?.notComfortable.has(person)) {
+        mutualPairSet.add([person, other].sort().join('|||'));
+      }
+    });
+  });
+
+  // Keep responses hidden; just show the toggle button
+  const toggleBtn = document.getElementById('toggle-responses-btn');
+  toggleBtn.style.display = prefLoaded ? 'inline-flex' : 'none';
+  // Ensure collapsed
+  document.getElementById('pref-preview').classList.remove('open');
+  toggleBtn.classList.remove('open');
+  toggleBtn.querySelector('.toggle-arrow').parentElement.childNodes[0].textContent = '👁 Show Responses ';
+}
+
+function showPrefStatus(msg, type) {
+  const el = document.getElementById('pref-status');
+  el.textContent = msg;
+  el.className = 'pref-status ' + type;
+  el.style.display = 'flex';
+}
+
+function clearCsv() {
+  preferences = {};
+  mutualPairSet = new Set();
+  prefLoaded = false;
+  document.getElementById('csv-file').value = '';
+  document.getElementById('pref-status').style.display = 'none';
+  document.getElementById('pref-preview').classList.remove('open');
+  document.getElementById('clear-csv-btn').style.display = 'none';
+  document.getElementById('toggle-responses-btn').style.display = 'none';
+  uploadArea.classList.remove('has-file');
+  document.getElementById('pref-tbody').innerHTML = '';
+}
+
+// ── Toggle: Responses table ─────────────────────────────────────
+function toggleResponses() {
+  const panel = document.getElementById('pref-preview');
+  const btn   = document.getElementById('toggle-responses-btn');
+  const open  = panel.classList.toggle('open');
+  btn.classList.toggle('open', open);
+  btn.childNodes[0].textContent = open ? '👁 Hide Responses ' : '👁 Show Responses ';
+}
+
+// ── Toggle: Conflict map ────────────────────────────────────────
+function toggleConflictMap() {
+  const body = document.getElementById('conflict-map-body');
+  const btn  = document.getElementById('toggle-conflict-btn');
+  const open = body.classList.toggle('open');
+  btn.classList.toggle('open', open);
+  btn.childNodes[0].textContent = open ? 'Hide ' : 'Show ';
+}
+
+// ── Toggle: Violations list ─────────────────────────────────────
+function toggleViolations() {
+  const panel = document.getElementById('violations-collapsible');
+  const btn   = document.getElementById('toggle-violations-btn');
+  if (!panel || !btn) return;
+  const open = panel.classList.toggle('open');
+  btn.classList.toggle('open', open);
+  btn.childNodes[0].textContent = open ? 'Hide conflicts ' : 'Show conflicts ';
+  // Reveal / hide red names
+  resultsSection.classList.toggle('conflicts-revealed', open);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  Randomization & Scoring
+// ═══════════════════════════════════════════════════════════════
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function chunk(arr, size) {
+  const groups = [];
+  for (let i = 0; i < arr.length; i += size) groups.push(arr.slice(i, i + size));
+  return groups;
+}
+
+/**
+ * Score a grouping arrangement with a two-tier priority:
+ *   1. MINIMIZE mutual (bidirectional) conflicts — weight ×10 000 (effectively forbidden)
+ *   2. MINIMIZE one-way conflicts
+ *   3. MAXIMIZE comfort pairs
+ * Returns { mutualScore, oneWayScore, notComfortableScore, comfortableScore, violations }
+ */
+const MUTUAL_WEIGHT = 10000;
+function scoreGroups(groups) {
+  let mutualScore  = 0;
+  let oneWayScore  = 0;
+  let comfortableScore = 0;
+  const seenConflicts = new Set();
+  const violations = [];
+
+  groups.forEach((members, gi) => {
+    const memberSet = new Set(members);
+    members.forEach(person => {
+      const pref = preferences[person];
+      if (!pref) return;
+
+      pref.notComfortable.forEach(other => {
+        if (!memberSet.has(other)) return;
+        const key = [person, other].sort().join('|||');
+        if (seenConflicts.has(key)) return;
+        seenConflicts.add(key);
+        const isMutual = mutualPairSet.has(key);
+        if (isMutual) mutualScore++; else oneWayScore++;
+        violations.push({ desc: `${person} ↔ ${other}`, groupIdx: gi, mutual: isMutual });
+      });
+
+      pref.comfortable.forEach(other => {
+        if (memberSet.has(other)) comfortableScore++;
+      });
+    });
+  });
+
+  // Composite score: mutual dominates, then one-way
+  const notComfortableScore = mutualScore * MUTUAL_WEIGHT + oneWayScore;
+  return { mutualScore, oneWayScore, notComfortableScore, comfortableScore, violations };
+}
+
+/**
+ * Build all declared conflict pairs from preferences (for the Conflict Map).
+ * Returns array of { a, b, aDislikesB, bDislikesA } objects.
+ */
+function buildConflictMap() {
+  const seen = new Set();
+  const pairs = [];
+  Object.entries(preferences).forEach(([person, pref]) => {
+    pref.notComfortable.forEach(other => {
+      const key = [person, other].sort().join('|||');
+      if (seen.has(key)) {
+        // Already added; mark mutual
+        const existing = pairs.find(p => (p.a === person && p.b === other) || (p.a === other && p.b === person));
+        if (existing) existing.mutual = true;
+        return;
+      }
+      seen.add(key);
+      const bDislikesA = preferences[other]?.notComfortable.has(person) ?? false;
+      pairs.push({ a: person, b: other, mutual: bDislikesA });
+    });
+  });
+  return pairs;
+}
+
+function randomize() {
+  const names = getNames();
+  const size  = parseInt(groupSizeInput.value);
+
+  if (names.length === 0) { shake(namesInput); return; }
+  if (!size || size < 1)  { shake(groupSizeInput); return; }
+
+  const ITERATIONS = prefLoaded ? 5000 : 1;
+  let bestGroups = null, bestScore = null;
+
+  for (let iter = 0; iter < ITERATIONS; iter++) {
+    const shuffled = shuffle(names);
+    const groups = chunk(shuffled, size).map(g => g.slice().sort((a, b) => a.localeCompare(b)));
+    if (!prefLoaded) { bestGroups = groups; break; }
+    const score = scoreGroups(groups);
+    if (
+      !bestScore ||
+      score.notComfortableScore < bestScore.notComfortableScore ||
+      (score.notComfortableScore === bestScore.notComfortableScore &&
+       score.comfortableScore > bestScore.comfortableScore)
+    ) {
+      bestGroups = groups;
+      bestScore  = score;
+      // Stop early only when ALL conflicts (mutual + one-way) are zero
+      if (score.notComfortableScore === 0) break;
+    }
+  }
+
+  lastGroups = bestGroups;
+  renderGroups(lastGroups, bestScore, ITERATIONS);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  Rendering
+// ═══════════════════════════════════════════════════════════════
+function initials(name) {
+  return name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderGroups(groups, score, iterations) {
+  groupsGrid.innerHTML = '';
+
+  // Reset revealed state every time we (re)randomize
+  resultsSection.classList.remove('conflicts-revealed');
+
+  // Score banner
+  if (prefLoaded && score) {
+    const noMutual  = score.mutualScore === 0;
+    const noOneway  = score.oneWayScore === 0;
+    const perfect   = noMutual && noOneway;
+    scoreBanner.className = 'score-banner ' + (perfect ? 'perfect' : (noMutual ? 'imperfect' : 'imperfect'));
+
+    let bannerHtml;
+    if (perfect) {
+      bannerHtml = `<span class="score-pill pill-green">✓ No conflicts in groups</span>`;
+    } else {
+      const parts = [];
+      if (score.mutualScore > 0)  parts.push(`<span style="color:#f87171;font-weight:700;">${score.mutualScore} mutual</span>`);
+      if (score.oneWayScore > 0)  parts.push(`${score.oneWayScore} one-way`);
+      bannerHtml = `<span class="score-pill pill-orange">⚠ ${parts.join(' · ')} conflict${(score.mutualScore + score.oneWayScore) !== 1 ? 's' : ''} remaining</span>`;
+    }
+
+    bannerHtml += `<span class="score-detail">Best of ${iterations.toLocaleString()} attempts`;
+    if (!perfect) bannerHtml += ` · ${score.comfortableScore} comfort pairs satisfied`;
+    bannerHtml += `</span>`;
+
+    // Toggle button + collapsible violations (hidden by default)
+    if (!perfect && score.violations.length > 0) {
+      bannerHtml += `
+        <button class="toggle-btn" id="toggle-violations-btn" onclick="toggleViolations()" style="margin-left:auto;">
+          Show conflicts <span class="toggle-arrow">▾</span>
+        </button>
+        <div class="collapsible" id="violations-collapsible" style="width:100%;">
+          <div class="violations-list" style="margin-top:4px;">`;
+      score.violations.forEach(v => {
+        const badge = v.mutual
+          ? `<span style="font-size:10px;font-weight:700;background:rgba(248,113,113,.2);color:#f87171;border:1px solid rgba(248,113,113,.35);padding:1px 7px;border-radius:100px;margin-left:6px;letter-spacing:.05em;">MUTUAL</span>`
+          : `<span style="font-size:10px;color:var(--muted);margin-left:6px;">one-way</span>`;
+        bannerHtml += `<div class="violation-item${v.mutual ? ' violation-mutual' : ''}">Group ${v.groupIdx + 1}: ${esc(v.desc)}${badge}</div>`;
+      });
+      bannerHtml += `</div></div>`;
+    }
+
+    scoreBanner.innerHTML = bannerHtml;
+    scoreBanner.style.display = 'flex';
+    scoreBanner.style.flexWrap = 'wrap';
+  } else {
+    scoreBanner.style.display = 'none';
+  }
+
+  // Conflict Map panel
+  const conflictMapSection = document.getElementById('conflict-map-section');
+  const conflictMapInner  = document.getElementById('conflict-map-inner');
+  const conflictMapCount  = document.getElementById('conflict-map-count');
+  const conflictMapBody   = document.getElementById('conflict-map-body');
+  const toggleConflictBtn = document.getElementById('toggle-conflict-btn');
+
+  if (prefLoaded) {
+    const allPairs = buildConflictMap();
+    conflictMapCount.textContent = `${allPairs.length} pair${allPairs.length !== 1 ? 's' : ''} total`;
+    conflictMapInner.innerHTML = '';
+    if (allPairs.length === 0) {
+      conflictMapInner.innerHTML = '<p style="color:var(--muted);font-size:13px;padding:4px 0;">No conflicts declared in responses.</p>';
+    } else {
+      allPairs.forEach(({ a, b, mutual }) => {
+        const div = document.createElement('div');
+        div.className = 'conflict-pair';
+        div.innerHTML = `
+          <span class="conflict-name">${esc(a)}</span>
+          <span class="conflict-arrow">${mutual ? '↔' : '→'}</span>
+          <span class="conflict-name">${esc(b)}</span>
+          ${mutual
+            ? '<span class="conflict-mutual">mutual</span>'
+            : '<span class="conflict-one-way">one-way</span>'}
+        `;
+        conflictMapInner.appendChild(div);
+      });
+    }
+    // Reset to collapsed state each time we randomize
+    conflictMapBody.classList.remove('open');
+    toggleConflictBtn.classList.remove('open');
+    toggleConflictBtn.childNodes[0].textContent = 'Show ';
+    conflictMapSection.style.display = 'block';
+  } else {
+    conflictMapSection.style.display = 'none';
+  }
+
+  // Build conflict lookup for highlighting
+  const conflictPairs = new Set();
+  if (prefLoaded && score) {
+    score.violations.forEach(v => conflictPairs.add(v.desc));
+  }
+
+  groups.forEach((members, gi) => {
+    const card = document.createElement('div');
+    card.className = 'group-card';
+    card.style.animationDelay = `${gi * 0.05}s`;
+
+    const label = document.createElement('div');
+    label.className = 'group-label';
+    label.textContent = `Group ${gi + 1}  ·  ${members.length} ${members.length === 1 ? 'person' : 'people'}`;
+
+    const ul = document.createElement('ul');
+    ul.className = 'member-list';
+
+    const memberSet = new Set(members);
+    members.forEach((name, mi) => {
+      const li = document.createElement('li');
+      li.className = 'member-item';
+
+      // Check if this person has any conflict in this group
+      const pref = preferences[name];
+      let hasConflict = false;
+      if (pref) {
+        pref.notComfortable.forEach(other => {
+          if (memberSet.has(other)) hasConflict = true;
+        });
+      }
+      if (hasConflict) li.classList.add('has-conflict');
+
+      const avWrap = document.createElement('div');
+      avWrap.className = 'avatar-wrap';
+
+      const av = document.createElement('div');
+      av.className = `avatar av-${(gi * 7 + mi) % 6}`;
+      av.textContent = initials(name);
+      avWrap.appendChild(av);
+
+      if (hasConflict) {
+        const dot = document.createElement('div');
+        dot.className = 'conflict-dot';
+        avWrap.appendChild(dot);
+      }
+
+      const span = document.createElement('span');
+      span.textContent = name;
+
+      li.appendChild(avWrap);
+      li.appendChild(span);
+      ul.appendChild(li);
+    });
+
+    card.appendChild(label);
+    card.appendChild(ul);
+    groupsGrid.appendChild(card);
+  });
+
+  resultsMeta.textContent = `${groups.length} groups · ${groups.flat().length} people`;
+  resultsSection.style.display = 'block';
+  resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  Utilities
+// ═══════════════════════════════════════════════════════════════
+function clearAll() {
+  namesInput.value = '';
+  groupSizeInput.value = '3';
+  updateStats();
+  resultsSection.style.display = 'none';
+  groupsGrid.innerHTML = '';
+  clearCsv();
+}
+
+function copyResults() {
+  const text = lastGroups.map((members, i) =>
+    `Group ${i + 1}:\n` + members.map(m => `  • ${m}`).join('\n')
+  ).join('\n\n');
+  navigator.clipboard.writeText(text).then(() => showToast());
+}
+
+function showToast() {
+  const t = document.getElementById('toast');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function shake(el) {
+  el.style.borderColor = '#f87171';
+  el.style.boxShadow = '0 0 0 3px rgba(248,113,113,.25)';
+  setTimeout(() => { el.style.borderColor = ''; el.style.boxShadow = ''; }, 800);
+}
+
+updateStats();
+</script>
+</body>
+</html>
